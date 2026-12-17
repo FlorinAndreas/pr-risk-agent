@@ -1,0 +1,9 @@
+diff --git a/src/api/ordersHandler.ts b/src/api/ordersHandler.ts
+--- a/src/api/ordersHandler.ts
++++ b/src/api/ordersHandler.ts
+@@ -10,6 +10,6 @@
+ export async function getOrderHandler(req: Request, res: Response) {
+   const order = await fetchOrder(req.params.id);
+-  return res.json({ id: order.id, totalCents: order.totalCents });
++  return res.json({ id: order.id, amountCents: order.totalCents });
+ }

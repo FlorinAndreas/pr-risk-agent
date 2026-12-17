@@ -1,0 +1,13 @@
+version: 1
+failFast: false
+defaultTimeoutSec: 300
+
+checks:
+  - name: Typecheck
+    command: npm run typecheck
+  - name: Tests
+    command: npm test
+  - name: Evals
+    command: npm run eval
+  - name: Build
+    command: npm run build
