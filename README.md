@@ -89,12 +89,22 @@ GROQ_API_KEY=gsk_... npm run eval:live
 
 | Metric | Offline (`npm run eval`) | Live (`npm run eval:live`) |
 | --- | --- | --- |
-| Model | deterministic analyzer | run `npm run eval:live` to fill in |
-| riskLevelAccuracy | 100.0% | run `npm run eval:live` to fill in |
-| requiredSignalsCaught | 100.0% | run `npm run eval:live` to fill in |
-| fileCitationAccuracy | 100.0% | run `npm run eval:live` to fill in |
-| Overall (20 cases) | 100.0% | run `npm run eval:live` to fill in |
-| Cases that fell back to offline | n/a | must be 0 |
+| Model | deterministic analyzer | `openai/gpt-oss-120b` via Groq, 31 Dec 2026 |
+| riskLevelAccuracy | 100.0% | 100.0% |
+| requiredSignalsCaught | 100.0% | 100.0% |
+| fileCitationAccuracy | 100.0% | 100.0% |
+| Overall (20 cases) | 100.0% | 100.0% |
+| Cases that fell back to offline | n/a | 0 of 20 |
+| Cited files outside the diff (dropped) | n/a | 0 |
+| Fields filled from offline | n/a | `recommendedChecks` on 4 low-risk cases (not scored) |
+
+The live run was on 31 Dec 2026 with `openai/gpt-oss-120b` on the Groq free tier, one case at a time. All 20 reports came from the model. On 4 low-risk cases the model returned no recommended checks, so that field was filled from the offline analyzer. Per-case results are in [docs/live-eval-2026-12-31.md](docs/live-eval-2026-12-31.md).
+
+What this does and doesn't show:
+
+- The graph always runs the two static tools first, and the model writes the report from their output. So `requiredSignalsCaught` mostly measures the static rules. What the live run adds is that the model set the right risk level on all 20 cases and cited no files outside the diff.
+- The 20 cases were written by me for this project. They are small and not adversarial.
+- This is one run with one model.
 
 What `eval:live` does:
 
