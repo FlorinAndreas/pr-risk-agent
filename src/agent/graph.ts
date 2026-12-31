@@ -17,7 +17,7 @@ import {
   type RiskReport,
   type RiskSignal,
 } from "../types.js";
-import { generateRiskReport } from "./llm.js";
+import { type LlmCallOptions, generateRiskReport } from "./llm.js";
 
 export const PrRiskState = Annotation.Root({
   diff: Annotation<string>(),
@@ -280,12 +280,14 @@ export async function resumeApproval(
  */
 export async function analyzePrDraftOnly(
   diff: string,
-  options: { offline?: boolean } = {},
+  options: { offline?: boolean; requireLlm?: boolean; llm?: LlmCallOptions } = {},
 ): Promise<{ stats: DiffStats; signals: RiskSignal[]; report: RiskReport }> {
   const stats = inspectDiffStats(diff);
   const signals = checkRiskSignals(diff, stats);
   const report = await generateRiskReport(stats, signals, {
     offline: options.offline ?? false,
+    ...(options.requireLlm ? { requireLlm: true } : {}),
+    ...(options.llm ? { llm: options.llm } : {}),
   });
   return { stats, signals, report };
 }

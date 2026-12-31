@@ -63,6 +63,38 @@ export const RiskSignalSchema = z.object({
 });
 export type RiskSignal = z.infer<typeof RiskSignalSchema>;
 
+/**
+ * Where a drafted report came from:
+ * - "llm": the model produced it (fields it left empty may be filled from the offline analyzer).
+ * - "offline": the deterministic analyzer, because offline mode was requested or no API key is set.
+ * - "offline-fallback": an LLM was configured but the call failed, so the offline analyzer was used.
+ */
+export const LlmFilledFieldSchema = z.enum(["citedFiles", "recommendedChecks"]);
+export type LlmFilledField = z.infer<typeof LlmFilledFieldSchema>;
+
+export const ReportSourceSchema = z.discriminatedUnion("mode", [
+  z
+    .object({
+      mode: z.literal("llm"),
+      model: z.string().min(1),
+      /** Fields the model left empty that were filled from the offline analyzer. */
+      filledFromOffline: z.array(LlmFilledFieldSchema),
+      /** File paths the model cited that are not in the diff; removed from citedFiles. */
+      droppedCitedFiles: z.array(z.string()),
+    })
+    .strict(),
+  z.object({ mode: z.literal("offline") }).strict(),
+  z
+    .object({
+      mode: z.literal("offline-fallback"),
+      model: z.string().min(1),
+      reason: z.string().min(1),
+    })
+    .strict(),
+]);
+export type ReportSource = z.infer<typeof ReportSourceSchema>;
+export type ReportSourceMode = ReportSource["mode"];
+
 export const RiskReportSchema = z.object({
   riskLevel: RiskLevelSchema,
   summary: z.string().min(1),
@@ -70,6 +102,7 @@ export const RiskReportSchema = z.object({
   citedFiles: z.array(z.string()),
   recommendedChecks: z.array(z.string()),
   revisionNote: z.string().optional(),
+  source: ReportSourceSchema,
 });
 export type RiskReport = z.infer<typeof RiskReportSchema>;
 
