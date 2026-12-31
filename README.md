@@ -53,7 +53,7 @@ By default, if neither `OPENAI_API_KEY` nor `GROQ_API_KEY` is set, `draft_summar
 To use an LLM for the summary step, copy `.env.example` to `.env` and export either key:
 
 ```bash
-# Groq (defaults to https://api.groq.com/openai/v1 and llama-3.3-70b-versatile)
+# Groq (defaults to https://api.groq.com/openai/v1 and openai/gpt-oss-120b)
 export GROQ_API_KEY=gsk_...
 
 # Or OpenAI (defaults to https://api.openai.com/v1 and gpt-4o-mini)
@@ -62,16 +62,64 @@ export OPENAI_API_KEY=sk-...
 
 You can override the endpoint or model with `LLM_BASE_URL` and `LLM_MODEL`, or force offline mode with `--offline`.
 
+Every report records where it came from in `report.source`, and the CLI prints it:
+
+- `llm`: the model wrote it (with the model name, any cited files that were not in the diff and got dropped, and any empty fields that were filled from the offline analyzer).
+- `offline`: the deterministic analyzer, because no key is set or `--offline` was passed.
+- `offline-fallback`: a key is set but the LLM call failed (with the error), so the offline analyzer was used. Rate limits (HTTP 429) and 5xx errors are retried with backoff before this happens.
+
 ## Running the 20 Braintrust evals
 
 ```bash
 npm run eval
 ```
 
-- Runs all 20 cases in `evals/dataset.ts` (7 high-risk, 6 medium-risk, 7 low-risk).
+- Runs all 20 cases in `evals/dataset.ts` (7 high-risk, 6 medium-risk, 7 low-risk) with the offline analyzer. It never calls an LLM, even if a key is set, so it is deterministic and needs no secrets. This is what CI runs.
 - Computes `riskLevelAccuracy`, `requiredSignalsCaught`, and `fileCitationAccuracy` (catches hallucinated file paths).
 - Exits non-zero if the overall score falls below `0.90`.
 - When `BRAINTRUST_API_KEY` is set, also logs the experiment to Braintrust via `Eval(...)` from the `braintrust` SDK.
+
+## Offline vs live evals
+
+The offline score shows the rules work. It says nothing about how a real model does on the same cases, so there is a second command for that:
+
+```bash
+GROQ_API_KEY=gsk_... npm run eval:live
+```
+
+| Metric | Offline (`npm run eval`) | Live (`npm run eval:live`) |
+| --- | --- | --- |
+| Model | deterministic analyzer | run `npm run eval:live` to fill in |
+| riskLevelAccuracy | 100.0% | run `npm run eval:live` to fill in |
+| requiredSignalsCaught | 100.0% | run `npm run eval:live` to fill in |
+| fileCitationAccuracy | 100.0% | run `npm run eval:live` to fill in |
+| Overall (20 cases) | 100.0% | run `npm run eval:live` to fill in |
+| Cases that fell back to offline | n/a | must be 0 |
+
+What `eval:live` does:
+
+- Requires `GROQ_API_KEY` or `OPENAI_API_KEY` and exits with an error if neither is set.
+- Forces LLM mode and runs all 20 cases, printing the same table plus a source column.
+- Fails if any case fell back to the offline analyzer, and lists those cases with the error. A fallback report would otherwise score like the offline rules and hide a broken model call.
+- Keeps the 90% gate. Change it with `EVAL_THRESHOLD` (0 to 1, for example `EVAL_THRESHOLD=0.8`).
+- Runs one case at a time by default and retries rate limits with backoff, which suits the Groq free tier. Set `EVAL_CONCURRENCY` (1 to 8) on a paid plan.
+- Writes the full results to `evals/results/live-<timestamp>.json` (gitignored).
+- Logs to Braintrust when `BRAINTRUST_API_KEY` is set, with `mode: live` and the model name in the experiment metadata.
+
+Notes on reading the numbers:
+
+- `requiredSignalsCaught` comes from the static checks, which run before the model, so it is the same in both modes.
+- Cited files that are not in the diff are dropped before scoring, so `fileCitationAccuracy` measures the guarded output. The live run prints how many were dropped, and the JSON file lists them per case.
+
+Getting a free Groq key:
+
+1. Sign up at [console.groq.com](https://console.groq.com).
+2. Create a key under [API Keys](https://console.groq.com/keys).
+3. Run `GROQ_API_KEY=gsk_... npm run eval:live` from the repo root.
+
+The default Groq model is `openai/gpt-oss-120b`, a production model on Groq. Try another with `LLM_MODEL`, for example `LLM_MODEL=openai/gpt-oss-20b`. A run makes about 20 requests, well inside the free tier's daily limit.
+
+The `Live evals` workflow in `.github/workflows/live-evals.yml` runs the same command by hand from the Actions tab. It only runs when started manually and reads the key from a `GROQ_API_KEY` repository secret.
 
 ## CI and pr-proof
 

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { createPrRiskGraph, resumeApproval, streamAnalyzePr } from "./agent/graph.js";
-import { resolveLlmConfig } from "./agent/llm.js";
+import { describeReportSource, resolveLlmConfig } from "./agent/llm.js";
 import type { ApprovalDecision, RiskReport } from "./types.js";
 
 interface CliArgs {
@@ -52,6 +52,7 @@ function printUsage(): void {
 
 function printReport(report: RiskReport): void {
   console.log("\n=== Drafted PR Risk Report ===");
+  console.log("Source: " + describeReportSource(report.source));
   console.log("Risk Level: " + report.riskLevel.toUpperCase());
   console.log("Summary: " + report.summary);
   console.log("Cited Files: " + (report.citedFiles.join(", ") || "none"));
@@ -171,6 +172,7 @@ async function main(): Promise<void> {
   console.log("\n=== Final Status: " + result.state.finalStatus.toUpperCase() + " ===");
   if (result.state.finalReport) {
     console.log("Approved risk level: " + result.state.finalReport.riskLevel.toUpperCase());
+    console.log("Report source: " + describeReportSource(result.state.finalReport.source));
   } else {
     console.log("No report was finalized (rejected).");
   }
